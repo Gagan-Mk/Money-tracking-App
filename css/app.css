@@ -189,6 +189,21 @@
 .rv-row-line-sub {
   margin-top: 0.25rem;
 }
+/* amount with its date stacked underneath (ledger rows) */
+.rv-amount-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+  flex: 0 0 auto;
+}
+.rv-row-date {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--husk);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
 .rv-pill {
   font-family: var(--font-mono);
   font-size: 0.6rem;

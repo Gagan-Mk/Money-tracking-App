@@ -1,5 +1,5 @@
 import { requireSession, getData, deleteExpense, peopleMap, logout } from './api.js?v=4';
-import { inr, fmtDay, fmtMonthYear, esc } from './format.js?v=4';
+import { inr, fmtDay, fmtMonthYear, fmtDMY, esc } from './format.js?v=4';
 import { effectiveShares } from './balances.js?v=4';
 import { initExpenseModal, openAddExpense, openEditExpense } from './add-expense.js?v=4';
 
@@ -171,7 +171,10 @@ function rowHTML(r, people, reps, f) {
   return `<li class="rv-row-block">
     <div class="rv-row-line">
       <p class="rv-row-title mb-0">${esc(e.name)}</p>
-      <span class="rv-num">₹${inr(r.amount)}</span>
+      <span class="rv-amount-cell">
+        <span class="rv-num">₹${inr(r.amount)}</span>
+        <span class="rv-row-date">${esc(fmtDMY(e.expense_date))}</span>
+      </span>
     </div>
     <div class="rv-row-line rv-row-line-sub">
       <p class="rv-row-sub mb-0">Paid by ${esc(payer ? payer.name : '—')}${e.note ? ' · ' + esc(e.note) : ''}${noteHTML}</p>

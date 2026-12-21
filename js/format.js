@@ -27,6 +27,15 @@ export function fmtMonthYear(dateStr) {
   return new Date(dateStr).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 }
 
+// "10-09-26" (dd-mm-yy)
+export function fmtDMY(dateStr) {
+  const d = new Date(dateStr);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${dd}-${mm}-${yy}`;
+}
+
 // Escape untrusted strings before inserting into innerHTML.
 export function esc(s) {
   return String(s ?? '')
