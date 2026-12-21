@@ -663,6 +663,34 @@
 .rv-donut {
   display: block;
 }
+.rv-donut-seg {
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+.rv-donut-seg:hover {
+  opacity: 0.82;
+}
+.rv-pie-tip {
+  position: fixed;
+  z-index: 1080;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  white-space: nowrap;
+  background: var(--soil);
+  border: 1px solid var(--bark);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.82rem;
+  color: var(--parchment);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.rv-pie-tip-amt {
+  color: var(--husk);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
 .rv-donut-center {
   position: absolute;
   inset: 0;

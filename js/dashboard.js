@@ -119,7 +119,8 @@ function renderCategoryPie(data) {
         </div>
       </div>
       <ul class="rv-legend">${legend}</ul>
-    </div>`;
+    </div>
+    <div class="rv-pie-tip" hidden></div>`;
 
   const open = () => openCategoryDetail(data);
   const wrap = body.querySelector('.rv-pie-wrap');
@@ -129,6 +130,30 @@ function renderCategoryPie(data) {
       ev.preventDefault();
       open();
     }
+  });
+
+  // Hover tooltip on each pie slice.
+  const tip = body.querySelector('.rv-pie-tip');
+  const showTip = (seg, ev) => {
+    const s = segs[Number(seg.dataset.i)];
+    if (!s) return;
+    const pct = Math.round((s.value / grand) * 100);
+    tip.innerHTML = `${s.icon ? s.icon + ' ' : ''}<strong>${esc(s.label)}</strong><span class="rv-pie-tip-amt">₹${inr(s.value)} · ${pct}%</span>`;
+    tip.hidden = false;
+    const pad = 14;
+    let x = ev.clientX + pad;
+    let y = ev.clientY + pad;
+    if (x + tip.offsetWidth > window.innerWidth - 8) x = ev.clientX - tip.offsetWidth - pad;
+    if (y + tip.offsetHeight > window.innerHeight - 8) y = ev.clientY - tip.offsetHeight - pad;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  };
+  body.querySelectorAll('.rv-donut-seg').forEach((seg) => {
+    seg.addEventListener('mouseenter', (ev) => showTip(seg, ev));
+    seg.addEventListener('mousemove', (ev) => showTip(seg, ev));
+    seg.addEventListener('mouseleave', () => {
+      tip.hidden = true;
+    });
   });
 }
 

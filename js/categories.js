@@ -84,21 +84,21 @@ export function donutSVG(segments, size = 180, thickness = 30) {
   // Single full slice → a plain ring (arc math degenerates at 360°).
   if (live.length === 1) {
     return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="rv-donut">
-      <circle cx="${r}" cy="${r}" r="${mid}" fill="none" stroke="${live[0].color}" stroke-width="${thickness}" />
+      <circle class="rv-donut-seg" data-i="0" cx="${r}" cy="${r}" r="${mid}" fill="none" stroke="${live[0].color}" stroke-width="${thickness}" />
     </svg>`;
   }
 
   const inner = r - thickness;
   let a0 = -Math.PI / 2;
   const paths = live
-    .map((s) => {
+    .map((s, i) => {
       const frac = s.value / total;
       const a1 = a0 + frac * 2 * Math.PI;
       const large = frac > 0.5 ? 1 : 0;
       const p = (rad, ang) => `${(r + rad * Math.cos(ang)).toFixed(2)} ${(r + rad * Math.sin(ang)).toFixed(2)}`;
       const d = `M ${p(r, a0)} A ${r} ${r} 0 ${large} 1 ${p(r, a1)} L ${p(inner, a1)} A ${inner} ${inner} 0 ${large} 0 ${p(inner, a0)} Z`;
       a0 = a1;
-      return `<path d="${d}" fill="${s.color}" />`;
+      return `<path class="rv-donut-seg" data-i="${i}" d="${d}" fill="${s.color}" />`;
     })
     .join('');
   return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="rv-donut">${paths}</svg>`;
