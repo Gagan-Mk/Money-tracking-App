@@ -1,8 +1,8 @@
 import { requireSession, getData, logout, batches as batchesApi, loans as loansApi } from './api.js?v=4';
 import { monthTotal, contributions, contributionBreakdown } from './balances.js?v=4';
-import { inr, fmtDay, esc } from './format.js?v=4';
+import { inr, fmtDay, fmtDMY, esc } from './format.js?v=4';
 import { initExpenseModal, openAddExpense } from './add-expense.js?v=4';
-import { activeBatch, deathsFor, dueLabel, kindLabel, todayStr, loanRaised, loanUsed, feedIsLow, projectedStock } from './farm.js?v=4';
+import { activeBatch, deathsFor, dueLabel, kindLabel, todayStr, loanRaised, loanUsed, feedIsLow, feedConfigured, feedDaysLeft, feedReorderDate, projectedStock } from './farm.js?v=4';
 import { CATEGORIES, DEFAULT_PIE, pieSegments, donutSVG, categoryBreakdown } from './categories.js?v=4';
 import { openForm } from './modal.js?v=4';
 
@@ -48,9 +48,46 @@ async function render() {
   renderCategoryPie(data);
   renderFeedWarning(data);
   renderLoan(data);
+  renderDashFeed(data);
   renderMortality(data);
   renderUpcoming(data);
   renderRecent(data);
+}
+
+function renderDashFeed(data) {
+  const card = document.getElementById('dash-feed-card');
+  if (!card) return;
+  const fs = data.feedState;
+
+  if (!feedConfigured(fs)) {
+    card.innerHTML = `
+      <div class="rv-section-head mb-1">
+        <p class="rv-eyebrow mb-0">Feed</p>
+        <a class="rv-link" href="flock.html">Flock →</a>
+      </div>
+      <p class="rv-muted mb-3">Not set up yet.</p>
+      <a class="btn rv-btn-primary rv-btn-sm" href="flock.html">Track feed →</a>`;
+    return;
+  }
+
+  const stock = Math.round(projectedStock(fs));
+  const rate = Number(fs?.daily_rate_kg) || 0;
+  const daysLeft = feedDaysLeft(fs);
+  const reorderDate = feedReorderDate(fs);
+  const low = feedIsLow(fs);
+
+  card.innerHTML = `
+    <div class="rv-section-head mb-1">
+      <p class="rv-eyebrow mb-0">Feed</p>
+      <a class="rv-link" href="flock.html">Flock →</a>
+    </div>
+    <p class="rv-total rv-total-sm mb-1 ${low ? 'rv-feed-low' : ''}">${stock}<span class="rv-total-unit"> kg left</span></p>
+    ${
+      rate > 0 && daysLeft != null
+        ? `<p class="rv-muted mb-0">~${Math.floor(daysLeft)} days · reorder by ${esc(fmtDMY(reorderDate))}</p>`
+        : `<p class="rv-muted mb-0"><a class="rv-link" href="flock.html">set a daily rate</a></p>`
+    }
+    ${low ? `<p class="rv-feed-low mb-0 mt-1">🌾 Running low</p>` : ''}`;
 }
 
 function renderFeedWarning(data) {
