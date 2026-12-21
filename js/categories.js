@@ -3,6 +3,7 @@
 
 export const CATEGORIES = [
   { name: 'Poultry Feed', icon: '🌾', color: '#C9A227' },
+  { name: 'Chicks', icon: '🐥', color: '#EBC94D' },
   { name: 'Medicines', icon: '💊', color: '#CB5C4E' },
   { name: 'Equipment & Machinery', icon: '⚙️', color: '#5E8C9E' },
   { name: 'Labour', icon: '👷', color: '#E0943A' },
@@ -17,6 +18,7 @@ export const CATEGORIES = [
 // Shown in the dashboard pie by default (users can change it).
 export const DEFAULT_PIE = [
   'Poultry Feed',
+  'Chicks',
   'Medicines',
   'Equipment & Machinery',
   'Labour',
