@@ -6,6 +6,7 @@
 import { createExpense, updateExpense } from './api.js?v=4';
 import { shareForDate } from './balances.js?v=4';
 import { todayISO, esc } from './format.js?v=4';
+import { CATEGORIES } from './categories.js?v=4';
 
 let modalEl = null;
 let bsModal = null;
@@ -39,6 +40,10 @@ const MODAL_HTML = `
           <div class="mb-3">
             <label class="form-label rv-label" for="ef-amount">Amount (₹)</label>
             <input id="ef-amount" type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control" required placeholder="0">
+          </div>
+          <div class="mb-3">
+            <label class="form-label rv-label" for="ef-category">Category</label>
+            <select id="ef-category" class="form-select"></select>
           </div>
           <div class="mb-3">
             <label class="form-label rv-label">Paid by</label>
@@ -88,6 +93,10 @@ function ensureModal() {
   modalEl = wrap.firstElementChild;
   document.body.appendChild(modalEl);
   bsModal = new window.bootstrap.Modal(modalEl);
+
+  q('#ef-category').innerHTML =
+    `<option value="">— Category —</option>` +
+    CATEGORIES.map((c) => `<option value="${esc(c.name)}">${c.icon} ${esc(c.name)}</option>`).join('');
 
   q('#rvExpenseForm').addEventListener('submit', onSubmit);
   q('#ef-loan').addEventListener('change', (e) => {
@@ -249,6 +258,7 @@ async function onSubmit(e) {
     expense_date: q('#ef-date').value,
     note: q('#ef-note').value,
     from_loan: state.fromLoan,
+    category: q('#ef-category').value,
   };
 
   if (!payload.name.trim() || !payload.amount || !payload.paid_by || !payload.expense_date) {
@@ -317,6 +327,7 @@ export function openAddExpense(data) {
   q('#ef-amount').value = '';
   q('#ef-date').value = todayISO();
   q('#ef-note').value = '';
+  q('#ef-category').value = '';
   q('#ef-settled').checked = false;
   q('#ef-loan').checked = false;
   showError('');
@@ -342,6 +353,7 @@ export function openEditExpense(expense, data) {
   q('#ef-amount').value = String(expense.amount ?? '');
   q('#ef-date').value = expense.expense_date;
   q('#ef-note').value = expense.note || '';
+  q('#ef-category').value = expense.category || '';
   q('#ef-settled').checked = !!expense.settled;
   q('#ef-loan').checked = !!expense.from_loan;
   showError('');

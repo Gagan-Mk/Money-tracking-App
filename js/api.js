@@ -94,6 +94,11 @@ export const mortality = crud('/api/mortality', 'mortality');
 export const reminders = crud('/api/reminders', 'reminders');
 export const loans = crud('/api/loans', 'loans');
 
+export const feed = {
+  buy: (body) => (MOCK ? mockFeedBuy(body) : mutateAt('/api/feed', 'POST', body)),
+  settings: (body) => (MOCK ? mockFeedSettings(body) : mutateAt('/api/feed', 'PATCH', body)),
+};
+
 function crud(url, key) {
   return {
     create: (body) => (MOCK ? mockWrite(key, 'POST', body) : mutateAt(url, 'POST', body)),
@@ -206,6 +211,44 @@ function mockNormalize(body) {
   else if (b.bird_count != null) b.bird_count = Number(b.bird_count);
   if (b.done != null) b.done = !!b.done;
   return b;
+}
+function mockProjected(fs) {
+  const stock = Number(fs?.stock_kg) || 0;
+  const rate = Number(fs?.daily_rate_kg) || 0;
+  if (!fs?.as_of || rate <= 0) return Math.max(0, stock);
+  const today = new Date().toISOString().slice(0, 10);
+  const elapsed = Math.max(0, (new Date(today) - new Date(fs.as_of)) / 86400000);
+  return Math.max(0, stock - rate * elapsed);
+}
+function mockFeedBuy(body) {
+  const kg = Number(body.kg);
+  const today = new Date().toISOString().slice(0, 10);
+  _cache.expenses.unshift({
+    id: uid(),
+    name: body.note ? body.note.trim() : `Feed — ${kg} kg`,
+    amount: Number(body.cost),
+    paid_by: body.paid_by,
+    settled: false,
+    from_loan: !!body.from_loan,
+    category: 'Poultry Feed',
+    feed_kg: kg,
+    expense_date: body.expense_date || today,
+    note: null,
+    created_at: new Date().toISOString(),
+  });
+  const fs = _cache.feedState || { stock_kg: 0, as_of: null, daily_rate_kg: 0, reorder_kg: 0 };
+  _cache.feedState = { ...fs, stock_kg: mockProjected(fs) + kg, as_of: today };
+  return Promise.resolve({ feedState: _cache.feedState });
+}
+function mockFeedSettings(body) {
+  const today = new Date().toISOString().slice(0, 10);
+  const fs = _cache.feedState || { stock_kg: 0, as_of: null, daily_rate_kg: 0, reorder_kg: 0 };
+  const next = { ...fs, stock_kg: mockProjected(fs), as_of: today };
+  if (body.daily_rate_kg !== undefined) next.daily_rate_kg = Number(body.daily_rate_kg) || 0;
+  if (body.reorder_kg !== undefined) next.reorder_kg = Number(body.reorder_kg) || 0;
+  if (body.stock_kg !== undefined && body.stock_kg !== '') next.stock_kg = Number(body.stock_kg) || 0;
+  _cache.feedState = next;
+  return Promise.resolve({ feedState: next });
 }
 function mockWrite(key, method, body) {
   const arr = (_cache[key] = _cache[key] || []);

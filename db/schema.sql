@@ -22,6 +22,8 @@ create table expenses (
   paid_by uuid not null references people(id),
   settled boolean not null default false,
   from_loan boolean not null default false,  -- drawn from a raised loan, not a founder
+  category text,                             -- one of the fixed list in js/categories.js
+  feed_kg numeric,                           -- quantity, for feed purchases
   expense_date date not null default current_date,
   note text,
   created_by uuid references people(id),
@@ -124,3 +126,16 @@ create table loans (
 );
 
 alter table loans enable row level security;
+
+-- Feed inventory snapshot that depletes at a daily rate (single row).
+create table feed_state (
+  id int primary key default 1,
+  stock_kg numeric not null default 0,
+  as_of date,
+  daily_rate_kg numeric not null default 0,
+  reorder_kg numeric not null default 0,
+  updated_at timestamptz not null default now(),
+  constraint feed_state_singleton check (id = 1)
+);
+insert into feed_state (id) values (1) on conflict (id) do nothing;
+alter table feed_state enable row level security;

@@ -1,6 +1,7 @@
 import { requireSession, getData, deleteExpense, peopleMap, logout } from './api.js?v=4';
 import { inr, fmtDay, fmtMonthYear, fmtDMY, esc } from './format.js?v=4';
 import { effectiveShares } from './balances.js?v=4';
+import { CATEGORIES, categoryMeta } from './categories.js?v=4';
 import { initExpenseModal, openAddExpense, openEditExpense } from './add-expense.js?v=4';
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -8,6 +9,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const els = {
   paidBy: document.getElementById('f-paidby'),
   settled: document.getElementById('f-settled'),
+  category: document.getElementById('f-category'),
   search: document.getElementById('f-search'),
   summary: document.getElementById('ledger-summary'),
   list: document.getElementById('ledger-list'),
@@ -24,6 +26,7 @@ function readFilters() {
   return {
     paid_by: p.get('paid_by') || '',
     settled: p.get('settled') || '',
+    category: p.get('category') || '',
     q: p.get('q') || '',
     months: (p.get('months') || '').split(',').filter(Boolean),
   };
@@ -31,7 +34,7 @@ function readFilters() {
 
 function writeFilters(f) {
   const p = new URLSearchParams(location.search);
-  ['paid_by', 'settled', 'q'].forEach((k) => (f[k] ? p.set(k, f[k]) : p.delete(k)));
+  ['paid_by', 'settled', 'category', 'q'].forEach((k) => (f[k] ? p.set(k, f[k]) : p.delete(k)));
   if (f.months && f.months.length) p.set('months', f.months.join(','));
   else p.delete('months');
   history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p.toString() : ''));
@@ -47,6 +50,11 @@ function applyBaseFilters(expenses, f) {
     if (f.settled === 'false' && e.settled) return false;
     // Multi-month filter (empty = all months)
     if (monthSet.size && !monthSet.has(monthKey(e.expense_date))) return false;
+    // Category filter ('Uncategorized' = no/unknown category)
+    if (f.category) {
+      const cat = e.category || 'Uncategorized';
+      if (f.category === 'Uncategorized' ? cat !== 'Uncategorized' : cat !== f.category) return false;
+    }
     // Text search over expense name + note
     if (q && !`${e.name || ''} ${e.note || ''}`.toLowerCase().includes(q)) return false;
     return true;
@@ -145,6 +153,8 @@ function rowHTML(r, people, reps, f) {
     : e.settled
     ? `<span class="rv-pill rv-pill-settled">Settled</span>`
     : `<span class="rv-pill rv-pill-deferred">Deferred</span>`;
+  const cat = categoryMeta(e.category);
+  const catChip = `<span class="rv-cat-chip" style="--cat:${cat.color}">${cat.icon} ${esc(cat.name)}</span>`;
 
   let repHTML = '';
   if (e.settled && reps.length > 0) {
@@ -178,7 +188,7 @@ function rowHTML(r, people, reps, f) {
     </div>
     <div class="rv-row-line rv-row-line-sub">
       <p class="rv-row-sub mb-0">Paid by ${esc(payer ? payer.name : '—')}${e.note ? ' · ' + esc(e.note) : ''}${noteHTML}</p>
-      ${pill}
+      <span class="rv-row-tags">${catChip}${pill}</span>
     </div>
     ${repHTML}
     <div class="rv-row-actions">
@@ -196,20 +206,27 @@ function populateFilters(data) {
       .filter((p) => p.is_active !== false)
       .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
       .join('');
+  els.category.innerHTML =
+    `<option value="">All categories</option>` +
+    CATEGORIES.map((c) => `<option value="${esc(c.name)}">${c.icon} ${esc(c.name)}</option>`).join('') +
+    `<option value="Uncategorized">❓ Uncategorized</option>`;
   els.paidBy.value = f.paid_by;
   els.settled.value = f.settled;
+  els.category.value = f.category;
   els.search.value = f.q;
 
   const onChange = () => {
     const next = readFilters(); // keep the multi-month selection
     next.paid_by = els.paidBy.value;
     next.settled = els.settled.value;
+    next.category = els.category.value;
     next.q = els.search.value;
     writeFilters(next);
     render();
   };
   els.paidBy.addEventListener('change', onChange);
   els.settled.addEventListener('change', onChange);
+  els.category.addEventListener('change', onChange);
   els.search.addEventListener('input', onChange); // live search as you type
 }
 

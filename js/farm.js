@@ -53,3 +53,34 @@ export function loanRaised(loans) {
 export function loanUsed(expenses) {
   return (expenses || []).filter((e) => e.from_loan).reduce((s, e) => s + Number(e.amount), 0);
 }
+
+// ---- Feed (stock snapshot that depletes at a daily rate) ----
+export function feedConfigured(fs) {
+  return !!fs && ((Number(fs.stock_kg) || 0) > 0 || (Number(fs.daily_rate_kg) || 0) > 0);
+}
+export function projectedStock(fs, today = todayStr()) {
+  if (!fs) return 0;
+  const stock = Number(fs.stock_kg) || 0;
+  const rate = Number(fs.daily_rate_kg) || 0;
+  if (!fs.as_of || rate <= 0) return Math.max(0, stock);
+  const elapsed = Math.max(0, (new Date(today) - new Date(fs.as_of)) / 86400000);
+  return Math.max(0, stock - rate * elapsed);
+}
+export function feedDaysLeft(fs, today = todayStr()) {
+  const rate = Number(fs?.daily_rate_kg) || 0;
+  if (rate <= 0) return null;
+  return projectedStock(fs, today) / rate;
+}
+export function feedReorderDate(fs, today = todayStr()) {
+  const rate = Number(fs?.daily_rate_kg) || 0;
+  if (rate <= 0) return null;
+  const days = (projectedStock(fs, today) - (Number(fs.reorder_kg) || 0)) / rate;
+  const d = new Date(today);
+  d.setDate(d.getDate() + Math.floor(days));
+  return d.toISOString().slice(0, 10);
+}
+export function feedIsLow(fs, today = todayStr()) {
+  const reorder = Number(fs?.reorder_kg) || 0;
+  if (!feedConfigured(fs) || reorder <= 0) return false;
+  return projectedStock(fs, today) <= reorder;
+}

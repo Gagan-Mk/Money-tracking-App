@@ -2,8 +2,26 @@ import { requireSession, getData, logout, batches as batchesApi, loans as loansA
 import { monthTotal, contributions, contributionBreakdown } from './balances.js?v=4';
 import { inr, fmtDay, esc } from './format.js?v=4';
 import { initExpenseModal, openAddExpense } from './add-expense.js?v=4';
-import { activeBatch, deathsFor, dueLabel, kindLabel, todayStr, loanRaised, loanUsed } from './farm.js?v=4';
+import { activeBatch, deathsFor, dueLabel, kindLabel, todayStr, loanRaised, loanUsed, feedIsLow, projectedStock } from './farm.js?v=4';
+import { CATEGORIES, DEFAULT_PIE, pieSegments, donutSVG, categoryBreakdown } from './categories.js?v=4';
 import { openForm } from './modal.js?v=4';
+
+function getSelectedCats() {
+  try {
+    const s = localStorage.getItem('rv_pie_cats_v1');
+    if (s) return JSON.parse(s);
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_PIE.slice();
+}
+function setSelectedCats(arr) {
+  try {
+    localStorage.setItem('rv_pie_cats_v1', JSON.stringify(arr));
+  } catch {
+    /* ignore */
+  }
+}
 
 const els = {
   monthLabel: document.getElementById('month-label'),
@@ -27,10 +45,117 @@ async function render() {
   if (els.allTime) els.allTime.textContent = '₹' + inr(allTime);
 
   renderContributions(data);
+  renderCategoryPie(data);
+  renderFeedWarning(data);
   renderLoan(data);
   renderMortality(data);
   renderUpcoming(data);
   renderRecent(data);
+}
+
+function renderFeedWarning(data) {
+  const el = document.getElementById('feed-warning');
+  if (!el) return;
+  if (!feedIsLow(data.feedState)) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const left = Math.round(projectedStock(data.feedState));
+  el.hidden = false;
+  el.innerHTML = `🌾 <strong>Feed running low</strong> — about ${left} kg left. <a class="rv-link" href="flock.html">Buy feed →</a>`;
+}
+
+function renderCategoryPie(data) {
+  const body = document.getElementById('category-body');
+  if (!body) return;
+  const selected = getSelectedCats();
+
+  const menu = document.getElementById('pie-cats-menu');
+  if (menu) {
+    menu.innerHTML = CATEGORIES.map((c) => {
+      const checked = selected.includes(c.name) ? 'checked' : '';
+      return `<label class="dropdown-item rv-month-item">
+        <input type="checkbox" class="form-check-input" value="${esc(c.name)}" ${checked} />
+        <span>${c.icon} ${esc(c.name)}</span>
+      </label>`;
+    }).join('');
+    menu.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.onchange = () => {
+        setSelectedCats([...menu.querySelectorAll('input:checked')].map((x) => x.value));
+        renderCategoryPie(data);
+      };
+    });
+  }
+
+  const { segs, grand } = pieSegments(data.expenses, selected);
+  if (grand <= 0) {
+    body.innerHTML = `<p class="rv-muted mb-0">No spending yet.</p>`;
+    return;
+  }
+  if (segs.length === 0) {
+    body.innerHTML = `<p class="rv-muted mb-0">No spend in the chosen categories — pick some from Customize.</p>`;
+    return;
+  }
+
+  const legend = segs
+    .map(
+      (s) => `<li class="rv-legend-row">
+        <span class="rv-legend-dot" style="background:${s.color}"></span>
+        <span class="rv-legend-name">${s.icon ? s.icon + ' ' : ''}${esc(s.label)}</span>
+        <span class="rv-num rv-legend-amt">₹${inr(s.value)}</span>
+        <span class="rv-legend-pct">${Math.round((s.value / grand) * 100)}%</span>
+      </li>`
+    )
+    .join('');
+
+  body.innerHTML = `
+    <div class="rv-pie-wrap" role="button" tabindex="0" title="See full breakdown">
+      <div class="rv-donut-wrap">
+        ${donutSVG(segs)}
+        <div class="rv-donut-center">
+          <span class="rv-donut-total">₹${inr(grand)}</span>
+          <span class="rv-donut-label">total</span>
+        </div>
+      </div>
+      <ul class="rv-legend">${legend}</ul>
+    </div>`;
+
+  const open = () => openCategoryDetail(data);
+  const wrap = body.querySelector('.rv-pie-wrap');
+  wrap.addEventListener('click', open);
+  wrap.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      open();
+    }
+  });
+}
+
+function openCategoryDetail(data) {
+  ensureDetailModal();
+  const rows = categoryBreakdown(data.expenses);
+  const grand = rows.reduce((s, r) => s + r.amount, 0) || 1;
+  const itemsHTML = rows
+    .map(
+      (r) => `<li class="rv-row">
+        <div class="rv-cat-detail-left">
+          <span class="rv-legend-dot" style="background:${r.color}"></span>
+          <div class="rv-cat-detail-main">
+            <p class="rv-row-title mb-0">${r.icon} ${esc(r.name)}</p>
+            <div class="rv-cat-bar"><span style="width:${Math.max(2, r.pct)}%;background:${r.color}"></span></div>
+          </div>
+        </div>
+        <span class="rv-num">₹${inr(r.amount)} · ${Math.round(r.pct)}%</span>
+      </li>`
+    )
+    .join('');
+  detailEl.querySelector('#rvDetailTitle').textContent = 'Spending by category';
+  detailEl.querySelector('#rvDetailBody').innerHTML = `
+    <div class="rv-detail-net">₹${inr(grand)}</div>
+    <p class="rv-detail-formula">Total spent to date, across all categories.</p>
+    <ul class="rv-card rv-list">${itemsHTML}</ul>`;
+  detailModal.show();
 }
 
 function renderMortality(data) {

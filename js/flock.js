@@ -1,6 +1,6 @@
-import { requireSession, getData, logout, batches as batchesApi, mortality as mortalityApi } from './api.js?v=4';
-import { fmtDay, esc } from './format.js?v=4';
-import { activeBatch, deathsFor, todayStr } from './farm.js?v=4';
+import { requireSession, getData, logout, batches as batchesApi, mortality as mortalityApi, feed as feedApi } from './api.js?v=4';
+import { fmtDay, fmtDMY, esc } from './format.js?v=4';
+import { activeBatch, deathsFor, todayStr, feedConfigured, projectedStock, feedDaysLeft, feedReorderDate, feedIsLow } from './farm.js?v=4';
 import { openForm } from './modal.js?v=4';
 
 let DATA = null;
@@ -15,7 +15,87 @@ function render() {
     viewedId = (activeBatch(batches) || batches[0]).id;
   }
   renderTop();
+  renderFeed();
   renderLog();
+}
+
+function renderFeed() {
+  const el = document.getElementById('feed-card');
+  if (!el) return;
+  const fs = DATA.feedState;
+  const stock = Math.round(projectedStock(fs));
+  const rate = Number(fs?.daily_rate_kg) || 0;
+  const daysLeft = feedDaysLeft(fs);
+  const reorderDate = feedReorderDate(fs);
+  const low = feedIsLow(fs);
+
+  let bodyHTML;
+  if (!feedConfigured(fs)) {
+    bodyHTML = `<p class="rv-muted mb-3">Track feed stock and get a reorder reminder — add your first feed purchase, then set a daily rate.</p>`;
+  } else {
+    bodyHTML = `
+      <p class="rv-total rv-total-sm mb-1 ${low ? 'rv-feed-low' : ''}">${stock}<span class="rv-total-unit"> kg left</span></p>
+      ${
+        rate > 0 && daysLeft != null
+          ? `<p class="rv-muted mb-2">~${Math.floor(daysLeft)} days at ${rate} kg/day · reorder by ${esc(fmtDMY(reorderDate))}</p>`
+          : `<p class="rv-muted mb-2">Set a daily rate (Settings) to predict the reorder date.</p>`
+      }
+      ${low ? `<p class="rv-feed-low mb-2">🌾 Running low — time to reorder.</p>` : ''}`;
+  }
+
+  el.innerHTML = `<section class="rv-card rv-card-pad">
+    <div class="rv-section-head mb-2"><p class="rv-eyebrow mb-0">Feed</p></div>
+    ${bodyHTML}
+    <div class="rv-row-actions">
+      <button class="rv-chip" id="feed-buy" type="button">+ Add feed</button>
+      <button class="rv-chip" id="feed-settings" type="button">Settings</button>
+    </div>
+  </section>`;
+  el.querySelector('#feed-buy').onclick = openFeedBuy;
+  el.querySelector('#feed-settings').onclick = openFeedSettings;
+}
+
+function openFeedBuy() {
+  const payers = (DATA.people || []).filter((p) => p.can_login);
+  openForm({
+    title: 'Add feed',
+    submitLabel: 'Add feed',
+    fields: [
+      { name: 'kg', label: 'Quantity (kg)', type: 'number', min: 0.1, value: '', required: true, placeholder: 'e.g. 50' },
+      { name: 'cost', label: 'Cost (₹)', type: 'number', min: 1, value: '', required: true, placeholder: 'e.g. 1800' },
+      { name: 'paid_by', label: 'Paid by', type: 'select', value: payers[0]?.id || '', options: payers.map((p) => ({ value: p.id, label: p.name })) },
+      { name: 'from_loan', label: 'Paid from loan', type: 'checkbox', value: false },
+      { name: 'expense_date', label: 'Date', type: 'date', value: todayStr() },
+    ],
+    onSubmit: async (v) => {
+      if (!v.kg || Number(v.kg) <= 0) throw new Error('Enter the feed quantity.');
+      if (!v.cost || Number(v.cost) <= 0) throw new Error('Enter the cost.');
+      if (!v.paid_by) throw new Error('Who paid for the feed?');
+      await feedApi.buy({ kg: v.kg, cost: v.cost, paid_by: v.paid_by, from_loan: v.from_loan, expense_date: v.expense_date });
+      await reload();
+    },
+  });
+}
+
+function openFeedSettings() {
+  const fs = DATA.feedState || {};
+  openForm({
+    title: 'Feed settings',
+    submitLabel: 'Save',
+    fields: [
+      { name: 'daily_rate_kg', label: 'Daily use (kg/day)', type: 'number', min: 0, value: fs.daily_rate_kg ?? '', placeholder: 'e.g. 2.7' },
+      { name: 'reorder_kg', label: 'Warn when below (kg)', type: 'number', min: 0, value: fs.reorder_kg ?? '', placeholder: 'e.g. 20' },
+      { name: 'stock_kg', label: 'Correct current stock (kg) — optional', type: 'number', min: 0, value: '', placeholder: 'leave blank to keep' },
+    ],
+    onSubmit: async (v) => {
+      const body = {};
+      if (v.daily_rate_kg !== '') body.daily_rate_kg = v.daily_rate_kg;
+      if (v.reorder_kg !== '') body.reorder_kg = v.reorder_kg;
+      if (v.stock_kg !== '') body.stock_kg = v.stock_kg;
+      await feedApi.settings(body);
+      await reload();
+    },
+  });
 }
 
 function renderTop() {

@@ -18,7 +18,8 @@ export default async function handler(req, res) {
 }
 
 async function createExpense(req, res, session) {
-  const { name, amount, paid_by, settled, expense_date, note, from_loan, repayments } = req.body || {};
+  const { name, amount, paid_by, settled, expense_date, note, from_loan, category, feed_kg, repayments } =
+    req.body || {};
 
   const invalid = validate({ name, amount, paid_by, expense_date });
   if (invalid) return res.status(400).json({ error: invalid });
@@ -33,6 +34,8 @@ async function createExpense(req, res, session) {
       expense_date,
       note: note ? note.trim() : null,
       from_loan: !!from_loan,
+      category: category || null,
+      feed_kg: feed_kg === '' || feed_kg == null ? null : Number(feed_kg),
       created_by: session.personId,
     })
     .select()
@@ -64,7 +67,8 @@ async function createExpense(req, res, session) {
 }
 
 async function updateExpense(req, res, session) {
-  const { id, name, amount, paid_by, settled, expense_date, note, from_loan } = req.body || {};
+  const { id, name, amount, paid_by, settled, expense_date, note, from_loan, category, feed_kg } =
+    req.body || {};
 
   if (!id) return res.status(400).json({ error: 'Expense id is required.' });
   const invalid = validate({ name, amount, paid_by, expense_date });
@@ -80,6 +84,8 @@ async function updateExpense(req, res, session) {
       expense_date,
       note: note ? note.trim() : null,
       from_loan: !!from_loan,
+      category: category || null,
+      feed_kg: feed_kg === '' || feed_kg == null ? null : Number(feed_kg),
       created_by: session.personId,
     })
     .eq('id', id)
