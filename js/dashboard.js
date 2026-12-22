@@ -1,6 +1,7 @@
 import { requireSession, getData, logout, batches as batchesApi, loans as loansApi } from './api.js?v=4';
 import { monthTotal, contributions, contributionBreakdown } from './balances.js?v=4';
 import { inr, fmtDay, fmtDMY, esc } from './format.js?v=4';
+import { initPush } from './push.js?v=4';
 import { initExpenseModal, openAddExpense } from './add-expense.js?v=4';
 import { activeBatch, deathsFor, dueLabel, kindLabel, todayStr, loanRaised, loanUsed, feedIsLow, feedConfigured, feedDaysLeft, feedReorderDate, projectedStock } from './farm.js?v=4';
 import { CATEGORIES, DEFAULT_PIE, pieSegments, donutSVG, categoryBreakdown } from './categories.js?v=4';
@@ -588,6 +589,7 @@ function openPersonDetail(personId, data) {
 
 function wireChrome() {
   document.getElementById('logout-btn')?.addEventListener('click', logout);
+  initPush(document.getElementById('notif-btn'));
   document.querySelectorAll('[data-action="add"]').forEach((b) =>
     b.addEventListener('click', async () => {
       const data = await getData();

@@ -1,0 +1,40 @@
+# Pings the app twice a day so it can send phone notifications (Web Push).
+#   morning  →  feed status + reminders
+#   night    →  reminders
+# Needs one repo secret: RV_NOTIFY_TOKEN (same value as the NOTIFY_TOKEN env var
+# in Vercel). Set it under Settings → Secrets and variables → Actions.
+name: Push notifications
+
+on:
+  schedule:
+    - cron: '30 1 * * *' # 07:00 IST — morning: feed + reminders
+    - cron: '0 15 * * *' # 20:30 IST — night: reminders
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Which notifications to send'
+        type: choice
+        options: [morning, night]
+        default: morning
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Decide slot
+        id: slot
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "${{ github.event.schedule }}" = "30 1 * * *" ]; then
+              echo "value=morning" >> "$GITHUB_OUTPUT"
+            else
+              echo "value=night" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "value=${{ github.event.inputs.slot }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Send notifications
+        run: |
+          curl -fsS -X POST \
+            "https://app.ruchivana.com/api/notify?slot=${{ steps.slot.outputs.value }}" \
+            -H "x-notify-token: ${{ secrets.RV_NOTIFY_TOKEN }}"

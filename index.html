@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#1B1A17" />
     <title>Ruchi Vana — Dashboard</title>
     <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -58,9 +59,12 @@
     </nav>
 
     <main class="rv-wrap">
-      <header class="mb-4">
-        <p class="rv-eyebrow">Ruchi Vana</p>
-        <h1 class="rv-title rv-page-title">Dashboard</h1>
+      <header class="mb-4 rv-dash-head">
+        <div>
+          <p class="rv-eyebrow">Ruchi Vana</p>
+          <h1 class="rv-title rv-page-title">Dashboard</h1>
+        </div>
+        <button id="notif-btn" class="rv-notif-btn" type="button" hidden>🔔 Turn on notifications</button>
       </header>
 
       <div id="feed-warning" class="rv-feed-warning mb-3" hidden></div>

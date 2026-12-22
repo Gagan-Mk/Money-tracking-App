@@ -996,3 +996,42 @@
 .rv-label-inline {
   color: var(--husk);
 }
+
+/* ---- Notifications button ---- */
+.rv-dash-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.rv-notif-btn {
+  flex: 0 0 auto;
+  margin-top: 0.4rem;
+  border: 1px solid var(--bark);
+  background: var(--canopy);
+  color: var(--parchment);
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.rv-notif-btn:hover:not(:disabled) {
+  background: var(--bark);
+}
+.rv-notif-btn[data-state='on'] {
+  color: var(--harvest);
+  border-color: rgba(201, 162, 39, 0.4);
+}
+.rv-notif-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (max-width: 440px) {
+  .rv-notif-btn {
+    font-size: 0.74rem;
+    padding: 0.4rem 0.65rem;
+  }
+}

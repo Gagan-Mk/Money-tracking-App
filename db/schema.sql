@@ -139,3 +139,15 @@ create table feed_state (
 );
 insert into feed_state (id) values (1) on conflict (id) do nothing;
 alter table feed_state enable row level security;
+
+-- Web Push subscriptions (one row per browser/device that opted in).
+create table push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  person_id text,
+  endpoint text unique not null,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz default now()
+);
+alter table push_subscriptions enable row level security;
