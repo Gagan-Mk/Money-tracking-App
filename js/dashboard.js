@@ -23,6 +23,13 @@ function setSelectedCats(arr) {
   }
 }
 
+// Dismiss the pie tooltip on any tap that isn't on a slice (slice clicks call
+// stopPropagation, so they never reach here).
+document.addEventListener('click', () => {
+  const t = document.querySelector('.rv-pie-tip');
+  if (t) t.hidden = true;
+});
+
 const els = {
   monthLabel: document.getElementById('month-label'),
   monthTotal: document.getElementById('month-total'),
@@ -185,6 +192,7 @@ function renderCategoryPie(data) {
     tip.style.left = Math.max(8, x) + 'px';
     tip.style.top = Math.max(8, y) + 'px';
   };
+  // Desktop hover: the dim is CSS; here we show the tooltip at the cursor.
   body.querySelectorAll('.rv-donut-seg').forEach((seg) => {
     seg.addEventListener('mouseenter', (ev) => showTip(seg, ev));
     seg.addEventListener('mousemove', (ev) => showTip(seg, ev));
@@ -192,15 +200,47 @@ function renderCategoryPie(data) {
       tip.hidden = true;
     });
   });
+
+  // Tap anywhere on the donut disc → show that slice's total. We find the slice
+  // by the tap's ANGLE (not which pixel it hit), so a fat finger on the thin
+  // ring still works on a phone. A tap outside the disc (legend, corners, empty
+  // card) falls through to the wrap handler, which opens the full breakdown.
+  const svgEl = body.querySelector('.rv-donut');
+  if (svgEl) {
+    const segTotal = segs.reduce((s, x) => s + x.value, 0) || 1;
+    svgEl.addEventListener('click', (ev) => {
+      const rect = svgEl.getBoundingClientRect();
+      const dx = ev.clientX - (rect.left + rect.width / 2);
+      const dy = ev.clientY - (rect.top + rect.height / 2);
+      if (Math.hypot(dx, dy) > rect.width / 2) return; // outside disc → open detail
+      ev.stopPropagation();
+      let ang = Math.atan2(dx, -dy); // 0 at 12 o'clock, increasing clockwise
+      if (ang < 0) ang += Math.PI * 2;
+      const frac = ang / (Math.PI * 2);
+      let acc = 0;
+      let idx = segs.length - 1;
+      for (let i = 0; i < segs.length; i++) {
+        const f = segs[i].value / segTotal;
+        if (frac < acc + f) {
+          idx = i;
+          break;
+        }
+        acc += f;
+      }
+      const seg = svgEl.querySelector(`.rv-donut-seg[data-i="${idx}"]`);
+      if (seg) showTip(seg, ev);
+    });
+  }
 }
 
 function openCategoryDetail(data) {
   ensureDetailModal();
   const rows = categoryBreakdown(data.expenses);
   const grand = rows.reduce((s, r) => s + r.amount, 0) || 1;
+  const mock = new URLSearchParams(location.search).has('mock') ? '&mock=1' : '';
   const itemsHTML = rows
     .map(
-      (r) => `<li class="rv-row">
+      (r) => `<li class="rv-row rv-cat-link" data-cat="${esc(r.name)}" role="button" tabindex="0" title="See ${esc(r.name)} bills in the ledger">
         <div class="rv-cat-detail-left">
           <span class="rv-legend-dot" style="background:${r.color}"></span>
           <div class="rv-cat-detail-main">
@@ -208,15 +248,29 @@ function openCategoryDetail(data) {
             <div class="rv-cat-bar"><span style="width:${Math.max(2, r.pct)}%;background:${r.color}"></span></div>
           </div>
         </div>
-        <span class="rv-num">₹${inr(r.amount)} · ${Math.round(r.pct)}%</span>
+        <span class="rv-cat-right"><span class="rv-num">₹${inr(r.amount)} · ${Math.round(r.pct)}%</span><span class="rv-chevron">›</span></span>
       </li>`
     )
     .join('');
   detailEl.querySelector('#rvDetailTitle').textContent = 'Spending by category';
   detailEl.querySelector('#rvDetailBody').innerHTML = `
     <div class="rv-detail-net">₹${inr(grand)}</div>
-    <p class="rv-detail-formula">Total spent to date, across all categories.</p>
+    <p class="rv-detail-formula">Total spent to date. Tap a category to see its bills in the ledger.</p>
     <ul class="rv-card rv-list">${itemsHTML}</ul>`;
+
+  const go = (cat) => {
+    location.href = 'ledger.html?category=' + encodeURIComponent(cat) + mock;
+  };
+  detailEl.querySelectorAll('[data-cat]').forEach((li) => {
+    li.addEventListener('click', () => go(li.dataset.cat));
+    li.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        go(li.dataset.cat);
+      }
+    });
+  });
+
   detailModal.show();
 }
 

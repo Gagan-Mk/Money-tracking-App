@@ -776,6 +776,20 @@
   height: 100%;
   border-radius: 3px;
 }
+.rv-cat-link {
+  cursor: pointer;
+}
+.rv-cat-link:hover,
+.rv-cat-link:focus-visible {
+  background: rgba(201, 162, 39, 0.08);
+  outline: none;
+}
+.rv-cat-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
 
 /* ---- Feed ---- */
 .rv-feed-warning {
