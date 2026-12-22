@@ -36,5 +36,5 @@ jobs:
       - name: Send notifications
         run: |
           curl -fsS -X POST \
-            "https://app.ruchivana.com/api/notify?slot=${{ steps.slot.outputs.value }}" \
+            "https://app.ruchivana.com/api/push?action=notify&slot=${{ steps.slot.outputs.value }}" \
             -H "x-notify-token: ${{ secrets.RV_NOTIFY_TOKEN }}"

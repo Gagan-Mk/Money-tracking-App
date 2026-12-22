@@ -59,7 +59,7 @@ export async function initPush(btn) {
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
         try {
-          await fetch('/api/subscribe', {
+          await fetch('/api/push', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ endpoint: sub.endpoint }),
@@ -81,7 +81,7 @@ export async function initPush(btn) {
         await paint();
         return;
       }
-      const keyRes = await fetch('/api/push-key');
+      const keyRes = await fetch('/api/push');
       const { key } = await keyRes.json();
       if (!key) {
         btn.textContent = 'Notifications not set up yet';
@@ -91,7 +91,7 @@ export async function initPush(btn) {
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(key),
       });
-      await fetch('/api/subscribe', {
+      await fetch('/api/push', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscription: sub }),

@@ -1,5 +1,6 @@
 import webpush from 'web-push';
 import { supabaseAdmin } from '../lib/supabaseAdmin.js';
+import { getSessionFromReq } from '../lib/session.js';
 import { projectedStock, feedDaysLeft, feedReorderDate, feedConfigured } from '../js/farm.js';
 
 // "Today" in India (IST = UTC+5:30), so dates line up with the farm's day no
@@ -21,11 +22,71 @@ function dueLabel(dateStr, today) {
   return `due in ${n} days`;
 }
 
-// Cron endpoint (called by the GitHub Actions scheduler). Auth is a shared
-// secret, not a user session. ?slot=morning sends feed + reminders; ?slot=night
-// sends reminders only.
+// One Serverless Function for all Web Push concerns (kept together to stay under
+// Vercel Hobby's 12-function-per-deployment limit):
+//   GET    /api/push                        → public VAPID key (no auth)
+//   POST   /api/push                        → store this device's subscription (session)
+//   DELETE /api/push                        → remove a subscription (session)
+//   POST   /api/push?action=notify&slot=…   → cron sender (shared-secret token)
 export default async function handler(req, res) {
-  const token = req.headers['x-notify-token'] || (req.query && req.query.token);
+  const q = req.query || {};
+
+  // --- Cron sender: token-authed, no user session ---
+  if (req.method === 'POST' && q.action === 'notify') {
+    return sendNotifications(req, res, q);
+  }
+
+  // --- Public VAPID key (needed before a person signs in on the device) ---
+  if (req.method === 'GET') {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ key: process.env.VAPID_PUBLIC_KEY || '' });
+  }
+
+  // --- Subscribe / unsubscribe: requires a signed-in person ---
+  const session = await getSessionFromReq(req);
+  if (!session) return res.status(401).json({ error: 'Unauthorized' });
+  const body = req.body || {};
+
+  if (req.method === 'POST') {
+    const sub = body.subscription || {};
+    const endpoint = sub.endpoint;
+    const p256dh = sub.keys && sub.keys.p256dh;
+    const auth = sub.keys && sub.keys.auth;
+    if (!endpoint || !p256dh || !auth) {
+      return res.status(400).json({ error: 'Invalid subscription' });
+    }
+    const { error } = await supabaseAdmin.from('push_subscriptions').upsert(
+      {
+        endpoint,
+        p256dh,
+        auth,
+        person_id: session.personId,
+        user_agent: (req.headers['user-agent'] || '').slice(0, 300),
+      },
+      { onConflict: 'endpoint' }
+    );
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(201).json({ ok: true });
+  }
+
+  if (req.method === 'DELETE') {
+    const endpoint = body.endpoint;
+    if (!endpoint) return res.status(400).json({ error: 'endpoint required' });
+    const { error } = await supabaseAdmin
+      .from('push_subscriptions')
+      .delete()
+      .eq('endpoint', endpoint);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json({ ok: true });
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' });
+}
+
+// Builds the feed + reminder notifications and pushes them to every stored
+// subscription. Called only by the scheduler (GitHub Actions).
+async function sendNotifications(req, res, q) {
+  const token = req.headers['x-notify-token'] || q.token;
   if (!process.env.NOTIFY_TOKEN || token !== process.env.NOTIFY_TOKEN) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -38,11 +99,11 @@ export default async function handler(req, res) {
     process.env.VAPID_PRIVATE_KEY
   );
 
-  const slot = req.query && req.query.slot === 'night' ? 'night' : 'morning';
+  const slot = q.slot === 'night' ? 'night' : 'morning';
   const today = istToday();
   const notes = [];
 
-  // Reminders (both slots): the soonest-due reminders that aren't done yet.
+  // Reminders (both slots): soonest-due reminders that aren't done yet.
   const { data: reminders } = await supabaseAdmin
     .from('reminders')
     .select('id, due_date, title, done')
@@ -105,7 +166,7 @@ export default async function handler(req, res) {
         if (err && (err.statusCode === 404 || err.statusCode === 410)) {
           await supabaseAdmin.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
           removed += 1;
-          break; // endpoint is gone — skip the rest for this subscription
+          break;
         }
       }
     }
