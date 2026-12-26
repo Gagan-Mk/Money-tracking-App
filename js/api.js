@@ -194,7 +194,26 @@ function mockUpdate(payload) {
       expense_date: payload.expense_date,
       note: payload.note ? payload.note.trim() : null,
       from_loan: !!payload.from_loan,
+      category: payload.category || null,
     });
+  }
+  // Mirror the server: replace this expense's settlement rows with the submitted set.
+  if (Array.isArray(payload.repayments)) {
+    _cache.repayments = (_cache.repayments || []).filter((r) => r.expense_id !== payload.id);
+    if (payload.settled && !payload.from_loan) {
+      for (const r of payload.repayments) {
+        if (!r.repaid_by || !r.amount) continue;
+        _cache.repayments.unshift({
+          id: uid(),
+          expense_id: payload.id,
+          amount: Number(r.amount),
+          repayment_date: r.repayment_date,
+          repaid_by: r.repaid_by,
+          funded_by: r.funded_by || null,
+          note: null,
+        });
+      }
+    }
   }
   return Promise.resolve({ expense: e });
 }

@@ -67,7 +67,7 @@ async function createExpense(req, res, session) {
 }
 
 async function updateExpense(req, res, session) {
-  const { id, name, amount, paid_by, settled, expense_date, note, from_loan, category, feed_kg } =
+  const { id, name, amount, paid_by, settled, expense_date, note, from_loan, category, feed_kg, repayments } =
     req.body || {};
 
   if (!id) return res.status(400).json({ error: 'Expense id is required.' });
@@ -93,6 +93,35 @@ async function updateExpense(req, res, session) {
     .single();
 
   if (error) return res.status(500).json({ error: error.message });
+
+  // Reconcile settlement rows (replace semantics): a settled expense's
+  // per-founder paid-back shares live in `repayments`. When the client sends
+  // the array we clear the old set and insert the submitted one, so flipping
+  // "Settled" on/off while editing — or adjusting a share — moves balances.
+  // When `repayments` is absent we leave the stored rows untouched.
+  if (Array.isArray(repayments)) {
+    const { error: delError } = await supabaseAdmin.from('repayments').delete().eq('expense_id', id);
+    if (delError) return res.status(500).json({ error: delError.message });
+
+    if (settled && !from_loan && repayments.length > 0) {
+      const records = repayments
+        .filter((r) => r && r.repaid_by && r.amount && r.repayment_date)
+        .map((r) => ({
+          expense_id: id,
+          repaid_by: r.repaid_by,
+          amount: Number(r.amount),
+          repayment_date: r.repayment_date,
+          funded_by: r.funded_by || null,
+          note: r.note ? r.note.trim() : null,
+        }));
+
+      if (records.length > 0) {
+        const { error: insertError } = await supabaseAdmin.from('repayments').insert(records);
+        if (insertError) return res.status(500).json({ error: insertError.message });
+      }
+    }
+  }
+
   return res.status(200).json({ expense: data });
 }
 

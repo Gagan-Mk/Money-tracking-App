@@ -105,8 +105,14 @@ function ensureModal() {
   });
   q('#ef-settled').addEventListener('change', (e) => {
     state.settled = e.target.checked;
-    if (state.mode === 'add') refreshSplit();
-    else renderSplit(); // edit mode: no rows, just keep section hidden
+    if (!state.settled) {
+      state.rows = [];
+      renderSplit();
+    } else if (state.rows.length === 0) {
+      refreshSplit(); // generate default settlement rows from the active split
+    } else {
+      renderSplit(); // keep rows already loaded (editing a bill that had them)
+    }
   });
   ['#ef-amount', '#ef-date'].forEach((sel) =>
     q(sel).addEventListener('input', () => {
@@ -187,8 +193,8 @@ function refreshSplit() {
 
 function renderSplit() {
   const box = q('#ef-split');
-  // Settlement rows only apply when adding a settled expense.
-  if (state.mode !== 'add' || !state.settled || state.rows.length === 0) {
+  // Settlement rows apply to any settled (non-loan) expense — adding or editing.
+  if (state.fromLoan || !state.settled || state.rows.length === 0) {
     box.hidden = true;
     box.innerHTML = '';
     return;
@@ -270,7 +276,11 @@ async function onSubmit(e) {
     return;
   }
 
-  if (!state.fromLoan && state.mode === 'add' && state.settled) {
+  // Settlement rows become repayments on both add and edit. Always send the
+  // array (empty when not settled, or a loan bill) so editing an expense to
+  // turn "Settled" off clears any repayments that were stored before.
+  payload.repayments = [];
+  if (!state.fromLoan && state.settled) {
     const bad = state.rows.some((r) => !r.personId || Number(r.amount) <= 0 || !r.date);
     if (bad) {
       showError('Each settlement row needs a valid share amount and date.');
@@ -339,6 +349,9 @@ export function openAddExpense(data) {
 
 export function openEditExpense(expense, data) {
   ensureModal();
+  // Pre-load any settlement rows this expense already has, so editing an
+  // unrelated field re-saves them intact (the update replaces the set).
+  const existingReps = (data.repayments || []).filter((r) => r.expense_id === expense.id);
   state = {
     mode: 'edit',
     editId: expense.id,
@@ -346,7 +359,12 @@ export function openEditExpense(expense, data) {
     paidBy: expense.paid_by,
     settled: !!expense.settled,
     fromLoan: !!expense.from_loan,
-    rows: [],
+    rows: existingReps.map((r) => ({
+      personId: r.repaid_by,
+      amount: Number(r.amount).toFixed(2),
+      date: r.repayment_date || expense.expense_date,
+      fundedBy: r.funded_by ? 'vg' : 'personal',
+    })),
   };
   q('#rvExpenseTitle').textContent = 'Edit expense';
   q('#ef-name').value = expense.name || '';
